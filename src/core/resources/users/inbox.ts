@@ -18,9 +18,9 @@ export class UserInboxResource extends BaseResource {
      * @param messages - Inbox messages to create (max 100)
      */
     async create(messages: InboxMessageCreate[]): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users/inbox', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: messages as never,
             }),
         )
@@ -32,9 +32,9 @@ export class UserInboxResource extends BaseResource {
      * @returns Promise resolving to a paginated list of inbox messages
      */
     async query(query: InboxQuery): Promise<InboxMessageList> {
-        return this.call<InboxMessageList>(() =>
+        return this.call<InboxMessageList>((projectID) =>
             this.client.GET('/api/client/projects/{projectID}/users/inbox', {
-                params: { path: { projectID: this.transport.projectId }, query: toInboxQuery(query) },
+                params: { path: { projectID }, query: toInboxQuery(query) },
             }),
         )
     }
@@ -45,9 +45,9 @@ export class UserInboxResource extends BaseResource {
      * @returns Promise resolving to the inbox counts
      */
     async count(query: InboxCountQuery): Promise<InboxCount> {
-        return this.call<InboxCount>(() =>
+        return this.call<InboxCount>((projectID) =>
             this.client.GET('/api/client/projects/{projectID}/users/inbox/count', {
-                params: { path: { projectID: this.transport.projectId }, query: toInboxCountQuery(query) },
+                params: { path: { projectID }, query: toInboxCountQuery(query) },
             }),
         )
     }
@@ -57,9 +57,9 @@ export class UserInboxResource extends BaseResource {
      * @param messages - References to the messages to mark read (max 100)
      */
     async markRead(messages: UserInboxMessageRef[]): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users/inbox/read', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: messages as never,
             }),
         )
@@ -70,9 +70,9 @@ export class UserInboxResource extends BaseResource {
      * @param messages - References to the messages to mark archived (max 100)
      */
     async markArchived(messages: UserInboxMessageRef[]): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users/inbox/archived', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: messages as never,
             }),
         )

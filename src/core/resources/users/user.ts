@@ -30,9 +30,9 @@ export class UserResource extends BaseResource {
      * @returns Promise resolving to the created/updated user
      */
     async upsert(data: UpsertUserRequest): Promise<UserResponse> {
-        return this.call<UserResponse>(() =>
+        return this.call<UserResponse>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )
@@ -44,9 +44,9 @@ export class UserResource extends BaseResource {
      * @returns Promise resolving when user is deleted
      */
     async delete(data: DeleteUserRequest): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.DELETE('/api/client/projects/{projectID}/users', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )

@@ -49,9 +49,16 @@ await lunogram.organization.upsert({
 
 ## Project Scoping
 
-Every Lunogram Client API request is scoped to a single **project**. You supply
-the project UUID once, when constructing the client, and the SDK injects it into
-every request path automatically — you never pass it per call.
+Every Lunogram Client API request is scoped to a single **project**, and the SDK
+injects it into every request path automatically — you never pass it per call.
+
+- **Server (`Client`)**: `projectId` is optional. An API key belongs to exactly
+  one project, so without `projectId` the SDK looks the project up from the key
+  on the first request (`GET /api/admin/auth/key`) and caches it. A failed
+  lookup is not cached; the next request retries it. Pass `projectId` to skip
+  the lookup request, or when authenticating with anything other than an API key.
+- **Browser (`Lunogram`, `BrowserClient`)**: `projectId` is required. Only API
+  keys can look up their project, and browsers authenticate with session tokens.
 
 All Client API endpoints live under `/api/client/projects/{projectId}/...`:
 
@@ -71,7 +78,7 @@ All Client API endpoints live under `/api/client/projects/{projectId}/...`:
 | Sessions                 | `/api/client/projects/{projectId}/auth-methods/{authMethodId}/sessions` |
 
 The `projectId` must be a valid UUID; the client throws a `ValidationError` at
-construction time if it is missing, empty, or malformed.
+construction time if it is malformed, or if it is missing for a browser client.
 
 ## Identity Model
 
@@ -145,7 +152,7 @@ import { Client } from '@lunogram/js-sdk'
 
 const client = new Client({
     apiKey: 'your-api-key',
-    projectId: 'your-project-uuid', // required — scopes all requests to this project
+    projectId: 'your-project-uuid', // optional — looked up from the API key when omitted
     urlEndpoint: 'https://your-api.com/api', // optional
 })
 

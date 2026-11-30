@@ -5,10 +5,10 @@ import { LunogramError, NetworkError } from '../errors'
  * Base class for the hand-written resource facades.
  *
  * Resources call the spec-generated typed client ({@link TypedFetchClient})
- * exposed by {@link Transport}. The `{projectID}` path parameter is injected
- * here for every call ({@link withProject}) so individual methods only name
- * their operation and payload — never the project scoping or the path prefix,
- * which come from the generated layer.
+ * exposed by {@link Transport}. {@link call} resolves the project and hands it
+ * to each operation as its `{projectID}` path parameter, so individual methods
+ * only name their operation and payload — never the project lookup or the path
+ * prefix, which come from the transport and the generated layer.
  */
 export abstract class BaseResource {
     protected readonly transport: Transport
@@ -22,19 +22,10 @@ export abstract class BaseResource {
     }
 
     /**
-     * Build the request `params` object with the `{projectID}` path parameter
-     * filled in, merged with any extra path params an operation needs.
-     */
-    protected withProject<P extends Record<string, unknown> = Record<string, never>>(
-        path?: P,
-    ): { path: P & { projectID: string } } {
-        return { path: { ...(path as P), projectID: this.transport.projectId } }
-    }
-
-    /**
-     * Run a generated-client call and normalize the outcome: translate raw
-     * fetch failures into {@link NetworkError} and HTTP failures into the
-     * Lunogram error hierarchy (via {@link Transport.unwrap}).
+     * Resolve the project, then run a generated-client call with it and
+     * normalize the outcome: translate raw fetch failures into
+     * {@link NetworkError} and HTTP failures into the Lunogram error hierarchy
+     * (via {@link Transport.unwrap}).
      *
      * The generated client returns wire (snake_case) response types; the public
      * facade types are camelCase. The SDK has always returned the raw JSON body
@@ -42,11 +33,11 @@ export abstract class BaseResource {
      * the result data is cast to the requested `T` at this single boundary.
      */
     protected async call<T>(
-        op: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
+        op: (projectID: string) => Promise<{ data?: unknown; error?: unknown; response: Response }>,
     ): Promise<T> {
         let result
         try {
-            result = await op()
+            result = await op(await this.transport.projectId())
         } catch (error) {
             if (error instanceof LunogramError) {
                 throw error
