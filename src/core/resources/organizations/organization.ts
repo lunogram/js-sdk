@@ -29,9 +29,9 @@ export class OrganizationResource extends BaseResource {
      * @returns Promise resolving to the created/updated organization
      */
     async upsert(data: OrganizationRequest): Promise<OrganizationResponse> {
-        return this.call<OrganizationResponse>(() =>
+        return this.call<OrganizationResponse>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/organizations', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )
@@ -43,9 +43,9 @@ export class OrganizationResource extends BaseResource {
      * @returns Promise resolving when organization is deleted
      */
     async delete(data: DeleteOrganizationRequest): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.DELETE('/api/client/projects/{projectID}/organizations', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )
@@ -57,9 +57,9 @@ export class OrganizationResource extends BaseResource {
      * @returns Promise resolving when user is added
      */
     async addUser(data: OrganizationUserRequest): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/organizations/users', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )
@@ -71,9 +71,9 @@ export class OrganizationResource extends BaseResource {
      * @returns Promise resolving when user is removed
      */
     async removeUser(data: RemoveOrganizationUserRequest): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.DELETE('/api/client/projects/{projectID}/organizations/users', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )

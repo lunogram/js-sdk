@@ -1,5 +1,6 @@
 import { Client } from '../core/client'
 import { ClientProps, ExternalID } from '../types'
+import { ValidationError } from '../core/errors'
 import { generateUuid } from '../utils'
 import { UserResource } from '../core/resources/users/user'
 import { Transport } from '../core/transport'
@@ -156,10 +157,19 @@ class BrowserUserResource extends UserResource {
     }
 }
 
+/**
+ * Browser clients must name their project: browsers authenticate with session
+ * tokens or trusted-issuer JWTs, and only API keys can look up their project.
+ */
+export type BrowserClientProps = ClientProps & { projectId: string }
+
 export class BrowserClient extends Client {
     readonly user: BrowserUserResource
 
-    constructor(props: ClientProps) {
+    constructor(props: BrowserClientProps) {
+        if (!props.projectId?.trim()) {
+            throw new ValidationError('A non-empty `projectId` is required to create a browser Lunogram client')
+        }
         super(props)
         this.user = new BrowserUserResource(super.transport)
     }

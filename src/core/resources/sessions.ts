@@ -16,9 +16,9 @@ export class SessionResource extends BaseResource {
      * @returns Promise resolving to the minted session token
      */
     async create(authMethodId: string, data: CreateSessionRequest): Promise<SessionToken> {
-        return this.call<SessionToken>(() =>
+        return this.call<SessionToken>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/auth-methods/{authMethodID}/sessions', {
-                params: this.withProject({ authMethodID: authMethodId }),
+                params: { path: { projectID, authMethodID: authMethodId } },
                 body: data as never,
             }),
         )

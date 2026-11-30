@@ -43,30 +43,38 @@ function toBaseUrl(endpoint: string): string {
 }
 
 /**
- * Thin transport over openapi-fetch. The `projectID` path parameter is bound
- * once here (via the public {@link Transport.projectId} getter that resources
- * read) and the auth header + snake_case body mapping are applied centrally in
- * middleware, so resource modules never repeat any of it.
+ * Management API endpoint through which an API key looks up the project it is
+ * scoped to. It is not part of the vendored Client API spec.
+ */
+const CurrentApiKeyPath = '/api/admin/auth/key'
+
+/**
+ * Thin transport over openapi-fetch. It resolves the project every request is
+ * scoped to ({@link Transport.projectId}) and applies the auth header +
+ * snake_case body mapping centrally in middleware, so resource modules never
+ * repeat any of it.
  */
 export class Transport {
     readonly #client: TypedFetchClient
-    readonly #projectId: string
+    readonly #baseUrl: string
+    readonly #apiKey: string
+    #projectId?: string
+    #lookup?: Promise<string>
 
     constructor(props: ClientProps) {
         const projectId = props.projectId?.trim()
-        if (!projectId) {
-            throw new ValidationError('A non-empty `projectId` is required to create a Lunogram client')
-        }
-        if (!isUuid(projectId)) {
-            throw new ValidationError('`projectId` must be a valid UUID')
+        if (projectId) {
+            if (!isUuid(projectId)) {
+                throw new ValidationError('`projectId` must be a valid UUID')
+            }
+            this.#projectId = projectId
         }
 
-        this.#projectId = projectId
-
-        const baseUrl = toBaseUrl(props.urlEndpoint ?? DefaultEndpoint)
-        this.#client = createClient<paths>({ baseUrl })
+        this.#baseUrl = toBaseUrl(props.urlEndpoint ?? DefaultEndpoint)
+        this.#client = createClient<paths>({ baseUrl: this.#baseUrl })
 
         const apiKey = props.apiKey
+        this.#apiKey = apiKey
 
         // Auth + body mapping: applied to every request, once.
         const middleware: Middleware = {
@@ -92,12 +100,51 @@ export class Transport {
     }
 
     /**
-     * The validated project UUID. Resource modules pass this as the
-     * `{projectID}` path parameter so the spec-generated paths resolve under
-     * `/api/client/projects/{projectId}/...`.
+     * The project every Client API request is scoped to: `props.projectId` or,
+     * without it, the project the API key belongs to. Resource modules pass it
+     * as the `{projectID}` path parameter so the spec-generated paths resolve
+     * under `/api/client/projects/{projectId}/...`.
+     *
+     * The lookup runs once, shared by concurrent callers, and its result is
+     * cached. A failed lookup is not cached, so the next call retries it.
      */
-    get projectId(): string {
-        return this.#projectId
+    projectId(): Promise<string> {
+        if (this.#projectId) {
+            return Promise.resolve(this.#projectId)
+        }
+        this.#lookup ??= this.#lookupProject().then(
+            (projectId) => {
+                this.#projectId = projectId
+                return projectId
+            },
+            (error: unknown) => {
+                this.#lookup = undefined
+                throw error
+            },
+        )
+        return this.#lookup
+    }
+
+    async #lookupProject(): Promise<string> {
+        const response = await fetch(`${this.#baseUrl}${CurrentApiKeyPath}`, {
+            headers: {
+                'Accept': 'application/json',
+                'Authorization': `Bearer ${this.#apiKey}`,
+            },
+        })
+        const body: unknown = await response.json().catch(() => undefined)
+        if (!response.ok) {
+            if (response.status === 403) {
+                throw new ForbiddenError('Only API keys can look up their project; pass `projectId` to the client')
+            }
+            throw this.mapError(response, body)
+        }
+
+        const projectId = (body as { project_id?: unknown } | undefined)?.project_id
+        if (typeof projectId !== 'string' || !isUuid(projectId)) {
+            throw new RequestError(response.status, 'API key lookup returned no valid `project_id`')
+        }
+        return projectId
     }
 
     get client(): TypedFetchClient {

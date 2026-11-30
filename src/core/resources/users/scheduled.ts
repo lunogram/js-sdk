@@ -15,9 +15,9 @@ export class UserScheduledResource extends BaseResource {
      * @returns Promise resolving to the accepted scheduled resource
      */
     async upsert(data: UpsertUserScheduledRequest): Promise<ScheduledAcceptedResponse> {
-        return this.call<ScheduledAcceptedResponse>(() =>
+        return this.call<ScheduledAcceptedResponse>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users/scheduled', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )
@@ -29,9 +29,9 @@ export class UserScheduledResource extends BaseResource {
      * @returns Promise resolving when scheduled resource is deleted
      */
     async delete(data: DeleteUserScheduledRequest): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.DELETE('/api/client/projects/{projectID}/users/scheduled', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )

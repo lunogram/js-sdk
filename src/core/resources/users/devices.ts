@@ -10,9 +10,9 @@ export class UserDevicesResource extends BaseResource {
      * @param data - Device registration including identifier, deviceId and config
      */
     async register(data: DeviceRegistration): Promise<void> {
-        await this.call<void>(() =>
+        await this.call<void>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/users/devices', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )

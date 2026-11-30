@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { Client } from '../src'
 
 const apiKey = process.env.LUNOGRAM_API_KEY
+// Optional: without it the project is looked up from the API key.
 const projectId = process.env.LUNOGRAM_PROJECT_ID
 const urlEndpoint = process.env.LUNOGRAM_API_URL
 
@@ -13,9 +14,6 @@ let client: Client
 beforeAll(() => {
     if (!apiKey) {
         throw new Error('LUNOGRAM_API_KEY environment variable is required')
-    }
-    if (!projectId) {
-        throw new Error('LUNOGRAM_PROJECT_ID environment variable is required')
     }
     client = new Client({ apiKey, projectId, urlEndpoint })
 })

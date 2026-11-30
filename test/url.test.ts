@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { Client, ValidationError } from '../src'
+import { Client, ForbiddenError, Lunogram, ValidationError } from '../src'
 
 const apiKey = 'test-api-key'
 const projectId = '11111111-1111-4111-8111-111111111111'
@@ -289,17 +289,81 @@ describe('extended Client API endpoints', () => {
     })
 })
 
+describe('project lookup', () => {
+    const keyProjectId = '22222222-2222-4222-8222-222222222222'
+    const lookupPath = '/api/admin/auth/key'
+
+    let lookupStatus: number
+    let requests: Request[]
+
+    beforeEach(() => {
+        lookupStatus = 200
+        requests = []
+        vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = input instanceof Request ? input : new Request(input, init)
+            requests.push(request)
+            if (new URL(request.url).pathname !== lookupPath) {
+                return new Response(null, { status: 202 })
+            }
+            const body = lookupStatus === 200
+                ? { id: '33333333-3333-4333-8333-333333333333', name: 'key', project_id: keyProjectId, organization_id: '44444444-4444-4444-8444-444444444444', role: 'admin' }
+                : { title: 'Forbidden', detail: 'this endpoint is only available to api keys' }
+            return new Response(JSON.stringify(body), {
+                status: lookupStatus,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        }))
+    })
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+    })
+
+    const paths = () => requests.map((request) => new URL(request.url).pathname)
+
+    it('looks up the project from the API key once, shared by concurrent calls', async () => {
+        const client = new Client({ apiKey, urlEndpoint })
+        await Promise.all([
+            client.user.events.post([{ name: 'a', identifier: [{ externalId: 'u' }], data: {} }]),
+            client.organization.events.post([{ name: 'b', identifier: [{ externalId: 'o' }], data: {} }]),
+        ])
+        await client.user.delete({ identifier: [{ externalId: 'u' }] })
+
+        expect(paths().filter((path) => path === lookupPath)).toHaveLength(1)
+        expect(paths()[0]).toBe(lookupPath)
+        expect(requests[0].headers.get('Authorization')).toBe(`Bearer ${apiKey}`)
+        expect(paths().slice(1).sort()).toEqual([
+            `/api/client/projects/${keyProjectId}/organizations/events`,
+            `/api/client/projects/${keyProjectId}/users`,
+            `/api/client/projects/${keyProjectId}/users/events`,
+        ])
+    })
+
+    it('does not cache a failed lookup', async () => {
+        const client = new Client({ apiKey, urlEndpoint })
+        lookupStatus = 403
+        await expect(client.user.delete({ identifier: [{ externalId: 'u' }] })).rejects.toThrow(ForbiddenError)
+        expect(paths()).toEqual([lookupPath])
+
+        lookupStatus = 200
+        await client.user.delete({ identifier: [{ externalId: 'u' }] })
+        expect(paths()).toEqual([lookupPath, lookupPath, `/api/client/projects/${keyProjectId}/users`])
+    })
+
+    it('skips the lookup when projectId is given', async () => {
+        const client = new Client({ apiKey, projectId, urlEndpoint })
+        await client.user.delete({ identifier: [{ externalId: 'u' }] })
+        expect(paths()).toEqual([`/api/client/projects/${projectId}/users`])
+    })
+})
+
 describe('projectId validation', () => {
-    it('throws when projectId is missing', () => {
-        // @ts-expect-error projectId is required
-        expect(() => new Client({ apiKey, urlEndpoint })).toThrow(ValidationError)
-    })
-
-    it('throws when projectId is empty', () => {
-        expect(() => new Client({ apiKey, projectId: '   ', urlEndpoint })).toThrow(ValidationError)
-    })
-
     it('throws when projectId is not a UUID', () => {
         expect(() => new Client({ apiKey, projectId: 'not-a-uuid', urlEndpoint })).toThrow(ValidationError)
+    })
+
+    it('requires projectId for the browser client', () => {
+        expect(() => new Lunogram(apiKey, '   ', urlEndpoint)).toThrow(ValidationError)
     })
 })

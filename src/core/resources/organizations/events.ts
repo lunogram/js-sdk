@@ -7,9 +7,9 @@ export class OrganizationEventsResource extends BaseResource {
      * @param data - Array of organization events
      */
     async post<T = unknown>(data: OrganizationEvent[]): Promise<T> {
-        return this.call<T>(() =>
+        return this.call<T>((projectID) =>
             this.client.POST('/api/client/projects/{projectID}/organizations/events', {
-                params: this.withProject(),
+                params: { path: { projectID } },
                 body: data as never,
             }),
         )

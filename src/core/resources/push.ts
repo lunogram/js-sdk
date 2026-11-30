@@ -10,9 +10,9 @@ export class PushResource extends BaseResource {
      * @returns Promise resolving to the VAPID public key
      */
     async getVapidPublicKey(): Promise<VapidPublicKey> {
-        return this.call<VapidPublicKey>(() =>
+        return this.call<VapidPublicKey>((projectID) =>
             this.client.GET('/api/client/projects/{projectID}/push/vapid', {
-                params: this.withProject(),
+                params: { path: { projectID } },
             }),
         )
     }
